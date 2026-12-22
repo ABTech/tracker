@@ -128,9 +128,7 @@
         <td>
           <ul class="pdf-venue-list">
             <% @invoice.event.locations.each do |location| %>
-              <% unless location.include?("N/A") %>
-                <li><%= location %></li>
-              <% end %>
+              <li><%= location %></li>
             <% end %>
           </ul>
         </td>

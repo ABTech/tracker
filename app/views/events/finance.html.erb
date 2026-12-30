@@ -19,6 +19,9 @@
     <% end %>
   </table>
 
+  <p>
+    <button type="button" id="default-event-types">Default Event Types</button>
+  </p>
   <p>Total payroll cost: <%= number_to_currency @event.total_payroll %></p>
   <p>Total payroll hours: <%= @event.total_hours %></p>
   <table width="50%" class="generic">
@@ -31,7 +34,15 @@
             <th>Event Role(s)</th>
             <th>Event Date Role(s)</th>
             <th>Hours</th>
-            <th>Billed As</th>
+            <th>
+              Billed As<br>
+              <%= select_tag "event_type_#{ed.id}_#{part}",
+                    options_for_select(["Show", "Load in/out", "Preshow", "Late Night"]),
+                    include_blank: true,
+                    class: "event-type-select",
+                    autocomplete: "off",
+                    data: { part: part, name: ed.description } %>
+            </th>
           </tr>
           <% ed.timecard_entries.select { |entry| entry.eventpart == part }.each do |entry| %>
             <% event_roles = @event.run_positions_for(entry.member).pluck(:role) %>

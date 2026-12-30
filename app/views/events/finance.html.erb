@@ -6,23 +6,30 @@
   <table width="50%" class="generic">
     <% @event.eventdates.each do |ed| %>
       <% if not ed.timecard_entries.empty? %>
-        <tr>
-          <th><%= ed.description%></th>
-          <th>Event Role(s)</th>
-          <th>Event Date Role(s)</th>
-          <th>Hours</th>
-          <th>Cost</th>
-        </tr>
-        <% ed.timecard_entries.each do |entry| %>
-          <% event_roles = @event.run_positions_for(entry.member).pluck(:role) %>
-          <% ed_roles = ed.run_positions_for(entry.member).pluck(:role) %>
+        <% [
+             ["call",   "#{ed.description} - Call",   ed.billable_call?],
+             ["show",   ed.description,               ed.billable_show?],
+             ["strike", "#{ed.description} - Strike", ed.billable_strike?],
+           ].each do |part, header, billable| %>
+          <% next unless billable %>
           <tr>
-            <td><%= entry.member %> - <%= entry.eventpart.text %></td>
-            <td><%= event_roles.to_sentence(two_words_connector: ', ', last_word_connector: ', ') %></td>
-            <td><%= ed_roles.to_sentence(two_words_connector: ', ', last_word_connector: ', ') %></td>
-            <td><%= entry.hours %></td>
-            <td><%= number_to_currency entry.gross_amount %>
+            <th><%= header %></th>
+            <th>Event Role(s)</th>
+            <th>Event Date Role(s)</th>
+            <th>Hours</th>
+            <th>Cost</th>
           </tr>
+          <% ed.timecard_entries.select { |entry| entry.eventpart == part }.each do |entry| %>
+            <% event_roles = @event.run_positions_for(entry.member).pluck(:role) %>
+            <% ed_roles = ed.run_positions_for(entry.member).pluck(:role) %>
+            <tr>
+              <td><%= entry.member %> - <%= entry.eventpart.text %></td>
+              <td><%= event_roles.to_sentence(two_words_connector: ', ', last_word_connector: ', ') %></td>
+              <td><%= ed_roles.to_sentence(two_words_connector: ', ', last_word_connector: ', ') %></td>
+              <td><%= entry.hours %></td>
+              <td><%= number_to_currency entry.gross_amount %>
+            </tr>
+          <% end %>
         <% end %>
         <tr>
           <td><b>Total</b></td>

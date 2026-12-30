@@ -21,6 +21,7 @@
 
   <p>
     <button type="button" id="default-event-types">Default Event Types</button>
+    <button type="button" id="default-event-roles">Default Event Roles</button>
   </p>
   <p>Total payroll cost: <%= number_to_currency @event.total_payroll %></p>
   <p>Total payroll hours: <%= @event.total_hours %></p>
@@ -58,7 +59,8 @@
                         options_for_select(TimecardEntry::Billed_As_Options, entry.billed_as),
                         include_blank: true,
                         class: "billed-as-select",
-                        data: { url: billed_as_timecard_entry_path(entry), saved: entry.billed_as.to_s } %>
+                        data: { url: billed_as_timecard_entry_path(entry), saved: entry.billed_as.to_s,
+                                roles: (event_roles + ed_roles).uniq, event_type_select: "event_type_#{ed.id}_#{part}" } %>
                   <span class="billed-as-status"></span>
                 <% else %>
                   <%= entry.billed_as %>

@@ -63,3 +63,74 @@ $(document).on("click", "#default-event-types", function () {
     select.val(type).trigger("change");
   });
 });
+
+// Event payroll page: fill in "Billed As" for every row from the person's
+// positions and the event type chosen for that row's section.
+var crewPriority = ["MR", "ME", "aMR", "aME", "sMR", "sME"];
+
+var showCategories = {
+  "FoH": ["aFoH", "FoH", "sFoH", "aMon", "Mon", "sMon"],
+  "LD": ["aLD", "LD", "sLD", "Lprog"],
+  "SM": ["aSM", "SM", "sSM", "bdSM"],
+  "SpotOp": ["SpotOp"],
+  "CamOp": ["aCamOp", "CamOp", "sCamOp"],
+  "Media": ["aMedia", "Media", "sMedia"],
+  "Backstage": ["aHole", "Hole", "sHole", "Runner"],
+};
+
+// 0 = main position, 1 = a-position, 2 = s-position.
+function positionRank(role) {
+  if (/^a[A-Z]/.test(role)) return 1;
+  if (/^s[A-Z]/.test(role)) return 2;
+  return 0;
+}
+
+function crewBilledAs(roles, otherwise) {
+  for (var i = 0; i < crewPriority.length; i++) {
+    if (roles.indexOf(crewPriority[i]) !== -1) {
+      return crewPriority[i].replace(/^[as]/, "");
+    }
+  }
+  return otherwise;
+}
+
+function showBilledAs(roles, dropdownOrder) {
+  var best = null;
+  roles.forEach(function (role) {
+    $.each(showCategories, function (category, positions) {
+      if (positions.indexOf(role) === -1) return;
+      var candidate = { category: category, rank: positionRank(role), order: dropdownOrder.indexOf(category) };
+      if (best === null || candidate.rank < best.rank ||
+          (candidate.rank === best.rank && candidate.order < best.order)) {
+        best = candidate;
+      }
+    });
+  });
+  return best ? best.category : "Setup/Teardown";
+}
+
+$(document).on("click", "#default-event-roles", function () {
+  $("select.billed-as-select").each(function () {
+    var select = $(this);
+    var roles = select.data("roles") || [];
+    var eventType = $("#" + select.data("event-type-select")).val();
+    var dropdownOrder = select.find("option").map(function () { return this.value; }).get();
+    var billedAs;
+
+    if (eventType === "Load in/out") {
+      billedAs = crewBilledAs(roles, "Setup/Teardown");
+    } else if (eventType === "Preshow") {
+      billedAs = crewBilledAs(roles, "Preshow");
+    } else if (eventType === "Late Night") {
+      billedAs = "Late Night";
+    } else if (eventType === "Show") {
+      billedAs = showBilledAs(roles, dropdownOrder);
+    } else {
+      return; // No event type chosen for this section: leave the row alone.
+    }
+
+    if (select.val() !== billedAs) {
+      select.val(billedAs).trigger("change");
+    }
+  });
+});

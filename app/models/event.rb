@@ -4,6 +4,7 @@ class Event < ActiveRecord::Base
   has_many :eventdates, -> { order "startdate ASC" }, :dependent => :destroy
   has_many :event_roles, :as => :roleable, :dependent => :destroy
   has_many :invoices, :dependent => :destroy
+  has_many :payroll_adjustments, -> { order(:id) }, :dependent => :destroy
   has_many :comments, :dependent => :destroy
   has_many :attachments, as: :attachable
   has_one :blackout, :dependent => :destroy

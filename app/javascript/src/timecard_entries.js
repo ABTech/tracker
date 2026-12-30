@@ -16,6 +16,14 @@ function updateBilledAsTotals() {
     var hours = parseFloat(row.data("hours")) || 0;
     totals[category] = (totals[category] || 0) + hours;
   });
+  $("tr.payroll-adjustment").each(function () {
+    var row = $(this);
+    var hoursField = row.find("[name=hours]");
+    var categoryField = row.find("[name=billed_as]");
+    var category = categoryField.length ? categoryField.val() : String(row.data("billed-as") || "");
+    var hours = parseFloat(hoursField.length ? hoursField.val() : row.data("hours")) || 0;
+    totals[category] = (totals[category] || 0) + hours;
+  });
   $("#billed-as-totals td[data-category]").each(function () {
     var cell = $(this);
     cell.text(formatHours(totals[String(cell.data("category") || "")] || 0));
@@ -133,4 +141,32 @@ $(document).on("click", "#default-event-roles", function () {
       select.val(billedAs).trigger("change");
     }
   });
+});
+
+// Event payroll page: save an adjustment as soon as one of its fields changes.
+$(document).on("change", "tr.payroll-adjustment .adjustment-field", function () {
+  var row = $(this).closest("tr");
+  var fields = row.find(".adjustment-field");
+  var status = row.find(".adjustment-status");
+  var data = {};
+  fields.each(function () {
+    data["payroll_adjustment[" + this.name + "]"] = $(this).val();
+  });
+  updateBilledAsTotals();
+  status.text("Saving...");
+  $.ajax({ url: row.data("url"), type: "PATCH", data: data })
+    .done(function () {
+      fields.each(function () {
+        $(this).data("saved", $(this).val());
+      });
+      status.text("Saved");
+    })
+    .fail(function (xhr) {
+      fields.each(function () {
+        $(this).val($(this).data("saved"));
+      });
+      updateBilledAsTotals();
+      var errors = xhr.responseJSON && xhr.responseJSON.errors;
+      status.text("Not saved" + (errors ? ": " + errors.join(", ") : ", please try again"));
+    });
 });

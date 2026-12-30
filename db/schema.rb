@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema.define(version: 2026_12_30_061648) do
+ActiveRecord::Schema.define(version: 2026_12_30_070644) do
 
   create_table "accounts", charset: "utf8mb4", collation: "utf8mb4_bin", force: :cascade do |t|
     t.string "name", limit: 255, null: false
@@ -335,6 +335,16 @@ ActiveRecord::Schema.define(version: 2026_12_30_061648) do
     t.datetime "created_at"
     t.datetime "updated_at"
     t.boolean "defunct", default: false, null: false
+  end
+
+  create_table "payroll_adjustments", charset: "utf8mb4", collation: "utf8mb4_bin", force: :cascade do |t|
+    t.integer "event_id", null: false
+    t.string "note", null: false
+    t.float "hours", null: false
+    t.string "billed_as", null: false
+    t.datetime "created_at", precision: 6, null: false
+    t.datetime "updated_at", precision: 6, null: false
+    t.index ["event_id"], name: "index_payroll_adjustments_on_event_id"
   end
 
   create_table "super_tics", charset: "utf8mb4", collation: "utf8mb4_bin", force: :cascade do |t|

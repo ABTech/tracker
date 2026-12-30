@@ -7,6 +7,9 @@
       <% billed_hours[entry.billed_as.presence] += entry.hours %>
     <% end %>
   <% end %>
+  <% @event.payroll_adjustments.each do |adjustment| %>
+    <% billed_hours[adjustment.billed_as] += adjustment.hours %>
+  <% end %>
   <table class="generic" id="billed-as-totals">
     <caption>Hours by Billed As</caption>
     <% TimecardEntry::Billed_As_Options.each_slice(3) do |row| %>
@@ -79,4 +82,52 @@
       <% end %>
     <% end %>
   </table>
+
+  <h3>Adjustments</h3>
+  <% can_edit_adjustments = can? :update, PayrollAdjustment %>
+  <% if @event.payroll_adjustments.empty? %>
+    <p>No adjustments.</p>
+  <% else %>
+    <table width="50%" class="generic">
+      <tr>
+        <th>Note</th>
+        <th>Hours</th>
+        <th>Billed As</th>
+        <% if can_edit_adjustments %><th></th><% end %>
+      </tr>
+      <% @event.payroll_adjustments.each do |adjustment| %>
+        <tr class="payroll-adjustment" data-url="<%= payroll_adjustment_path(adjustment) %>"
+            data-hours="<%= adjustment.hours %>" data-billed-as="<%= adjustment.billed_as %>">
+          <% if can_edit_adjustments %>
+            <td><%= text_field_tag "note", adjustment.note, class: "adjustment-field", size: 40, data: { saved: adjustment.note } %></td>
+            <td><%= number_field_tag "hours", adjustment.hours, step: 0.25, class: "adjustment-field", data: { saved: adjustment.hours } %></td>
+            <td>
+              <%= select_tag "billed_as", options_for_select(TimecardEntry::Billed_As_Options, adjustment.billed_as),
+                    class: "adjustment-field", data: { saved: adjustment.billed_as } %>
+              <span class="adjustment-status"></span>
+            </td>
+            <td><%= button_to "Delete", payroll_adjustment_path(adjustment), method: :delete,
+                      data: { confirm: "Delete this adjustment?" } %></td>
+          <% else %>
+            <td><%= adjustment.note %></td>
+            <td><%= adjustment.hours %></td>
+            <td><%= adjustment.billed_as %></td>
+          <% end %>
+        </tr>
+      <% end %>
+    </table>
+  <% end %>
+
+  <% if can? :create, PayrollAdjustment %>
+    <%= form_with model: PayrollAdjustment.new, url: payroll_adjustments_path, local: true do |f| %>
+      <%= f.hidden_field :event_id, value: @event.id %>
+      <p>
+        <%= f.label :note, "Note" %> <%= f.text_field :note, size: 40, required: true %>
+        <%= f.label :hours, "Hours" %> <%= f.number_field :hours, step: 0.25, required: true %>
+        <%= f.label :billed_as, "Billed As" %>
+        <%= f.select :billed_as, TimecardEntry::Billed_As_Options, { include_blank: true }, required: true %>
+        <%= f.submit "Add adjustment" %>
+      </p>
+    <% end %>
+  <% end %>
 </div>

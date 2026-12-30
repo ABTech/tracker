@@ -107,6 +107,7 @@ Rails.application.routes.draw do
     end
   end
 
+  resources :payroll_adjustments, only: [:create, :update, :destroy]
   resources :timecard_entries, except: :show do
     member do
       patch 'billed_as'

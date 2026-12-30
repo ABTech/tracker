@@ -6,6 +6,9 @@ class TimecardEntry < ApplicationRecord
   extend Enumerize
   enumerize :eventpart, in: ["call", "show", "strike"], default: "show"
 
+  Billed_As_Options = ["Setup/Teardown", "FoH", "LD", "SM", "ME", "MR", "SpotOp", "CamOp", "Media", "Backstage", "Preshow", "Late Night"]
+  validates_inclusion_of :billed_as, :in => Billed_As_Options, :allow_blank => true
+
   validates_presence_of :member_id, :eventdate_id, :hours, :eventpart
   validates_numericality_of :hours, :less_than_or_equal_to => 37.5, :greater_than => 0
   validates_associated :member

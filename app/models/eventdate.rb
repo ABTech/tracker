@@ -133,6 +133,15 @@ class Eventdate < ApplicationRecord
     times
   end
 
+  # The parts of this date (call, show, strike) that hours can be billed for.
+  def billable_parts
+    parts = []
+    parts << "call" if billable_call?
+    parts << "show" if billable_show?
+    parts << "strike" if billable_strike?
+    parts
+  end
+
   def total_hours
     timecard_entries.map(&:hours).reduce(0, &:+)
   end

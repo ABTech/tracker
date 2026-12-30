@@ -90,6 +90,8 @@ class Ability
       can :read, InvoiceItem
       can :read, InvoiceContact
       can [:read, :view], Timecard
+      can :update_billed_as, TimecardEntry
+      can :manage, PayrollAdjustment
       
       # Event Management
       can :manage, Event

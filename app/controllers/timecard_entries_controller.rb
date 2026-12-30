@@ -66,6 +66,21 @@ class TimecardEntriesController < ApplicationController
     end
   end
 
+  # Set from the event payroll page; saves only billed_as so that unrelated
+  # timecard validations on older entries cannot block it.
+  def billed_as
+    @timecard_entry = TimecardEntry.find(params[:id])
+    authorize! :update_billed_as, @timecard_entry
+
+    billed_as = params[:billed_as].presence
+    if billed_as.nil? or TimecardEntry::Billed_As_Options.include?(billed_as)
+      @timecard_entry.update_columns(billed_as: billed_as, updated_at: Time.current)
+      head :no_content
+    else
+      head :unprocessable_entity
+    end
+  end
+
   def destroy
     @timecard_entry = TimecardEntry.find(params[:id])
     authorize! :destroy, @timecard_entry

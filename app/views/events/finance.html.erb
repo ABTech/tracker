@@ -1,37 +1,133 @@
 <div id="event-container">
   <h2>Payroll for "<%= link_to @event.title, @event %>"</h2>
   
+  <% billed_hours = Hash.new(0.0) %>
+  <% @event.eventdates.each do |ed| %>
+    <% ed.timecard_entries.select { |entry| ed.billable_parts.include?(entry.eventpart) }.each do |entry| %>
+      <% billed_hours[entry.billed_as.presence] += entry.hours %>
+    <% end %>
+  <% end %>
+  <% @event.payroll_adjustments.each do |adjustment| %>
+    <% billed_hours[adjustment.billed_as] += adjustment.hours %>
+  <% end %>
+  <table class="generic" id="billed-as-totals">
+    <caption>Hours by Billed As</caption>
+    <% TimecardEntry::Billed_As_Options.each_slice(3) do |row| %>
+      <tr>
+        <% row.each do |category| %>
+          <th><%= category %></th>
+          <td data-category="<%= category %>"><%= number_with_precision billed_hours[category], precision: 2, strip_insignificant_zeros: true %></td>
+        <% end %>
+      </tr>
+    <% end %>
+  </table>
+
+  <p>
+    <button type="button" id="default-event-types">Default Event Types</button>
+    <button type="button" id="default-event-roles">Default Event Roles</button>
+  </p>
   <p>Total payroll cost: <%= number_to_currency @event.total_payroll %></p>
   <p>Total payroll hours: <%= @event.total_hours %></p>
   <table width="50%" class="generic">
     <% @event.eventdates.each do |ed| %>
       <% if not ed.timecard_entries.empty? %>
-        <tr>
-          <th><%= ed.description%></th>
-          <th>Event Role(s)</th>
-          <th>Event Date Role(s)</th>
-          <th>Hours</th>
-          <th>Cost</th>
-        </tr>
-        <% ed.timecard_entries.each do |entry| %>
-          <% event_roles = @event.run_positions_for(entry.member).pluck(:role) %>
-          <% ed_roles = ed.run_positions_for(entry.member).pluck(:role) %>
+        <% ed.billable_parts.each do |part| %>
+          <% header = part == "show" ? ed.description : "#{ed.description} - #{part.capitalize}" %>
           <tr>
-            <td><%= entry.member %> - <%= entry.eventpart.text %></td>
-            <td><%= event_roles.to_sentence(two_words_connector: ', ', last_word_connector: ', ') %></td>
-            <td><%= ed_roles.to_sentence(two_words_connector: ', ', last_word_connector: ', ') %></td>
-            <td><%= entry.hours %></td>
-            <td><%= number_to_currency entry.gross_amount %>
+            <th><%= header %></th>
+            <th>Event Role(s)</th>
+            <th>Event Date Role(s)</th>
+            <th>Hours</th>
+            <th>
+              Billed As<br>
+              <%= select_tag "event_type_#{ed.id}_#{part}",
+                    options_for_select(["Show", "Load in/out", "Preshow", "Late Night"]),
+                    include_blank: true,
+                    class: "event-type-select",
+                    autocomplete: "off",
+                    data: { part: part, name: ed.description } %>
+            </th>
           </tr>
+          <% ed.timecard_entries.select { |entry| entry.eventpart == part }.each do |entry| %>
+            <% event_roles = @event.run_positions_for(entry.member).pluck(:role) %>
+            <% ed_roles = ed.run_positions_for(entry.member).pluck(:role) %>
+            <tr class="payroll-entry" data-hours="<%= entry.hours %>" data-billed-as="<%= entry.billed_as %>">
+              <td><%= entry.member %> - <%= entry.eventpart.text %></td>
+              <td><%= event_roles.to_sentence(two_words_connector: ', ', last_word_connector: ', ') %></td>
+              <td><%= ed_roles.to_sentence(two_words_connector: ', ', last_word_connector: ', ') %></td>
+              <td><%= entry.hours %></td>
+              <td>
+                <% if can? :update_billed_as, entry %>
+                  <%= select_tag "billed_as",
+                        options_for_select(TimecardEntry::Billed_As_Options, entry.billed_as),
+                        include_blank: true,
+                        class: "billed-as-select",
+                        data: { url: billed_as_timecard_entry_path(entry), saved: entry.billed_as.to_s,
+                                roles: (event_roles + ed_roles).uniq, event_type_select: "event_type_#{ed.id}_#{part}" } %>
+                  <span class="billed-as-status"></span>
+                <% else %>
+                  <%= entry.billed_as %>
+                <% end %>
+              </td>
+            </tr>
+          <% end %>
         <% end %>
         <tr>
           <td><b>Total</b></td>
           <td></td>
           <td></td>
           <td><b><%= ed.total_hours %></b></td>
-          <td><b><%= number_to_currency ed.total_gross %></b></td>
+          <td></td>
         </tr>
       <% end %>
     <% end %>
   </table>
+
+  <h3>Adjustments</h3>
+  <% can_edit_adjustments = can? :update, PayrollAdjustment %>
+  <% if @event.payroll_adjustments.empty? %>
+    <p>No adjustments.</p>
+  <% else %>
+    <table width="50%" class="generic">
+      <tr>
+        <th>Note</th>
+        <th>Hours</th>
+        <th>Billed As</th>
+        <% if can_edit_adjustments %><th></th><% end %>
+      </tr>
+      <% @event.payroll_adjustments.each do |adjustment| %>
+        <tr class="payroll-adjustment" data-url="<%= payroll_adjustment_path(adjustment) %>"
+            data-hours="<%= adjustment.hours %>" data-billed-as="<%= adjustment.billed_as %>">
+          <% if can_edit_adjustments %>
+            <td><%= text_field_tag "note", adjustment.note, class: "adjustment-field", size: 40, data: { saved: adjustment.note } %></td>
+            <td><%= number_field_tag "hours", adjustment.hours, step: 0.25, class: "adjustment-field", data: { saved: adjustment.hours } %></td>
+            <td>
+              <%= select_tag "billed_as", options_for_select(TimecardEntry::Billed_As_Options, adjustment.billed_as),
+                    class: "adjustment-field", data: { saved: adjustment.billed_as } %>
+              <span class="adjustment-status"></span>
+            </td>
+            <td><%= button_to "Delete", payroll_adjustment_path(adjustment), method: :delete,
+                      data: { confirm: "Delete this adjustment?" } %></td>
+          <% else %>
+            <td><%= adjustment.note %></td>
+            <td><%= adjustment.hours %></td>
+            <td><%= adjustment.billed_as %></td>
+          <% end %>
+        </tr>
+      <% end %>
+    </table>
+  <% end %>
+
+  <% if can? :create, PayrollAdjustment %>
+    <%= form_with model: PayrollAdjustment.new, url: payroll_adjustments_path, local: true do |f| %>
+      <%= f.hidden_field :event_id, value: @event.id %>
+      <p>
+        <%= f.label :note, "Note" %> <%= f.text_field :note, size: 40, required: true %>
+        <%= f.label :hours, "Hours" %> <%= f.number_field :hours, step: 0.25, required: true %>
+        <%= f.label :billed_as, "Billed As" %>
+        <%= f.select :billed_as, TimecardEntry::Billed_As_Options, { include_blank: true }, required: true %>
+        <%= f.submit "Add adjustment" %>
+      </p>
+    <% end %>
+  <% end %>
 </div>

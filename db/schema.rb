@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema.define(version: 2026_11_20_030510) do
+ActiveRecord::Schema.define(version: 2026_12_30_061648) do
 
   create_table "accounts", charset: "utf8mb4", collation: "utf8mb4_bin", force: :cascade do |t|
     t.string "name", limit: 255, null: false
@@ -354,6 +354,7 @@ ActiveRecord::Schema.define(version: 2026_11_20_030510) do
     t.datetime "created_at"
     t.datetime "updated_at"
     t.string "eventpart"
+    t.string "billed_as"
     t.index ["eventdate_id"], name: "index_timecard_entries_on_eventdate_id"
     t.index ["member_id"], name: "index_timecard_entries_on_member_id"
     t.index ["timecard_id"], name: "index_timecard_entries_on_timecard_id"

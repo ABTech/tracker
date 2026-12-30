@@ -1,33 +1,58 @@
 <div id="event-container">
   <h2>Payroll for "<%= link_to @event.title, @event %>"</h2>
   
+  <% billed_hours = Hash.new(0.0) %>
+  <% @event.eventdates.each do |ed| %>
+    <% ed.timecard_entries.select { |entry| ed.billable_parts.include?(entry.eventpart) }.each do |entry| %>
+      <% billed_hours[entry.billed_as.presence] += entry.hours %>
+    <% end %>
+  <% end %>
+  <table class="generic" id="billed-as-totals">
+    <caption>Hours by Billed As</caption>
+    <% TimecardEntry::Billed_As_Options.each_slice(3) do |row| %>
+      <tr>
+        <% row.each do |category| %>
+          <th><%= category %></th>
+          <td data-category="<%= category %>"><%= number_with_precision billed_hours[category], precision: 2, strip_insignificant_zeros: true %></td>
+        <% end %>
+      </tr>
+    <% end %>
+  </table>
+
   <p>Total payroll cost: <%= number_to_currency @event.total_payroll %></p>
   <p>Total payroll hours: <%= @event.total_hours %></p>
   <table width="50%" class="generic">
     <% @event.eventdates.each do |ed| %>
       <% if not ed.timecard_entries.empty? %>
-        <% [
-             ["call",   "#{ed.description} - Call",   ed.billable_call?],
-             ["show",   ed.description,               ed.billable_show?],
-             ["strike", "#{ed.description} - Strike", ed.billable_strike?],
-           ].each do |part, header, billable| %>
-          <% next unless billable %>
+        <% ed.billable_parts.each do |part| %>
+          <% header = part == "show" ? ed.description : "#{ed.description} - #{part.capitalize}" %>
           <tr>
             <th><%= header %></th>
             <th>Event Role(s)</th>
             <th>Event Date Role(s)</th>
             <th>Hours</th>
-            <th>Cost</th>
+            <th>Billed As</th>
           </tr>
           <% ed.timecard_entries.select { |entry| entry.eventpart == part }.each do |entry| %>
             <% event_roles = @event.run_positions_for(entry.member).pluck(:role) %>
             <% ed_roles = ed.run_positions_for(entry.member).pluck(:role) %>
-            <tr>
+            <tr class="payroll-entry" data-hours="<%= entry.hours %>" data-billed-as="<%= entry.billed_as %>">
               <td><%= entry.member %> - <%= entry.eventpart.text %></td>
               <td><%= event_roles.to_sentence(two_words_connector: ', ', last_word_connector: ', ') %></td>
               <td><%= ed_roles.to_sentence(two_words_connector: ', ', last_word_connector: ', ') %></td>
               <td><%= entry.hours %></td>
-              <td><%= number_to_currency entry.gross_amount %>
+              <td>
+                <% if can? :update_billed_as, entry %>
+                  <%= select_tag "billed_as",
+                        options_for_select(TimecardEntry::Billed_As_Options, entry.billed_as),
+                        include_blank: true,
+                        class: "billed-as-select",
+                        data: { url: billed_as_timecard_entry_path(entry), saved: entry.billed_as.to_s } %>
+                  <span class="billed-as-status"></span>
+                <% else %>
+                  <%= entry.billed_as %>
+                <% end %>
+              </td>
             </tr>
           <% end %>
         <% end %>
@@ -36,7 +61,7 @@
           <td></td>
           <td></td>
           <td><b><%= ed.total_hours %></b></td>
-          <td><b><%= number_to_currency ed.total_gross %></b></td>
+          <td></td>
         </tr>
       <% end %>
     <% end %>
